@@ -1,9 +1,10 @@
 import { Title } from "@solidjs/meta";
 import { Utensils } from "lucide-solid";
-import { createSignal, createResource, Show, For, createEffect, Suspense, SuspenseList, onMount } from "solid-js";
+import { createSignal, createResource, Show, For, createEffect, createMemo, onMount } from "solid-js";
 import { useAuth } from "~/lib/auth-context";
 import { useParams, useNavigate } from "@solidjs/router";
 import PageLayout from "~/components/PageLayout";
+import { CollectionSearch } from "~/components/DashboardSections";
 import { SkeletonCardGrid, SkeletonFilters, SkeletonPageHeader } from "~/components/Skeletons";
 import { useBreadcrumbs, createBreadcrumbs } from "~/lib/breadcrumb-context";
 import { useTags } from "~/lib/stores";
@@ -40,11 +41,13 @@ interface CookbookRecipe {
     id: string;
     title: string;
     description?: string;
+    imageUrl?: string;
     cookTime?: number;
     prepTime?: number;
     servings?: number;
     difficulty?: string;
     cuisine?: string;
+    ingredients?: Array<{ ingredient: string; quantity?: string; unit?: string }>;
     tags: Array<{ id: string; name: string; color: string; }>;
   };
   addedByUserId: string;
@@ -388,33 +391,20 @@ export default function CookbookDetailPage() {
     }
   });
   
-  // Build query for filtering recipes
-  const buildRecipeQuery = () => {
-    const query = new URLSearchParams();
-    if (searchQuery()) query.append("search", searchQuery());
-    if (selectedTags().length > 0) query.append("tags", selectedTags().join(","));
-    if (selectedDifficulty()) query.append("difficulty", selectedDifficulty());
-    if (selectedCuisine()) query.append("cuisine", selectedCuisine());
-    query.append("sortBy", sortBy());
-    query.append("sortOrder", sortOrder());
-    return query.toString();
-  };
-  
   const [recipes, { refetch: refetchRecipes }] = createResource(
     () => {
       // Only fetch on client side after auth is loaded
       if (typeof window === 'undefined') return null; // Skip SSR fetch
       if (authLoading()) return null; // Wait for auth to load
       if (!user()) return null; // Don't fetch if not authenticated
-      return params.id ? `${params.id}?${buildRecipeQuery()}` : null;
+      return params.id || null;
     },
-    async (queryString) => {
-      if (!queryString) return [];
+    async (id) => {
+      if (!id) return [];
       
       try {
-        const [id, query] = queryString.split('?');
         const encodedId = encodeURIComponent(id);
-        const url = `/api/cookbooks/${encodedId}/recipes?${query || ''}`;
+        const url = `/api/cookbooks/${encodedId}/recipes`;
         
         console.log('Fetching cookbook recipes with URL:', url);
         
@@ -439,6 +429,54 @@ export default function CookbookDetailPage() {
       }
     }
   );
+
+  // Filter the already-loaded cookbook locally. This avoids a request and a
+  // route-level Suspense transition on every keystroke.
+  const allRecipeEntries = () => recipes.latest ?? [];
+  const recipeEntries = createMemo(() => {
+    const query = searchQuery().trim().toLowerCase();
+    const tags = selectedTags();
+    const difficulty = selectedDifficulty();
+    const cuisine = selectedCuisine();
+
+    const filtered = allRecipeEntries().filter((entry) => {
+      const recipe = entry.recipe;
+      const searchText = [
+        recipe.title,
+        recipe.description,
+        recipe.cuisine,
+        recipe.difficulty,
+        ...(recipe.ingredients ?? []).map((ingredient) => ingredient.ingredient),
+        ...recipe.tags.map((tag) => tag.name),
+      ].filter(Boolean).join(" ").toLowerCase();
+
+      return (!query || searchText.includes(query))
+        && (tags.length === 0 || recipe.tags.some((tag) => tags.includes(tag.id)))
+        && (!difficulty || recipe.difficulty === difficulty)
+        && (!cuisine || recipe.cuisine === cuisine);
+    });
+
+    const direction = sortOrder() === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      let comparison = 0;
+      switch (sortBy()) {
+        case "title":
+          comparison = a.recipe.title.localeCompare(b.recipe.title);
+          break;
+        case "cookTime":
+          comparison = (a.recipe.cookTime ?? 0) - (b.recipe.cookTime ?? 0);
+          break;
+        case "difficulty":
+          comparison = (a.recipe.difficulty ?? "").localeCompare(b.recipe.difficulty ?? "");
+          break;
+        case "addedAt":
+        default:
+          comparison = new Date(a.addedAt).getTime() - new Date(b.addedAt).getTime();
+          break;
+      }
+      return comparison * direction;
+    });
+  });
   
   const [pendingInvitations, { refetch: refetchInvitations }] = createResource(() => {
     // Only fetch on client side after auth is loaded
@@ -621,6 +659,8 @@ export default function CookbookDetailPage() {
     return cb && ['owner', 'editor'].includes(cb.userRole);
   };
 
+  const isSearching = () => searchQuery().trim().length > 0;
+
   const toggleTag = (tagId: string) => {
     const current = selectedTags();
     if (current.includes(tagId)) {
@@ -642,8 +682,7 @@ export default function CookbookDetailPage() {
 
   // Get unique values for filter dropdowns
   const getUniqueValues = (field: 'difficulty' | 'cuisine') => {
-    const recipesList = recipes();
-    if (!recipesList) return [];
+    const recipesList = allRecipeEntries();
     
     const values = recipesList
       .map(r => r.recipe[field])
@@ -709,18 +748,15 @@ export default function CookbookDetailPage() {
 
                 {/* Search and Filters */}
                 <div class="bg-white dark:bg-stone-800 rounded-lg shadow-md p-6 mb-8">
-                  <div class="flex flex-col lg:flex-row gap-4 mb-6">
-                    <div class="flex-1">
-                      <input
-                        type="text"
-                        placeholder="Search recipes in this cookbook..."
-                        value={searchQuery()}
-                        onInput={(e) => setSearchQuery(e.currentTarget.value)}
-                        class="w-full px-4 py-2 border border-gray-300 dark:border-stone-600 rounded-lg bg-white dark:bg-stone-700 text-gray-900 dark:text-stone-100 placeholder-gray-500 dark:placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                      />
-                    </div>
-                    
-                    <div class="flex flex-wrap gap-2">
+                  <CollectionSearch
+                    searchQuery={searchQuery}
+                    setSearchQuery={setSearchQuery}
+                    resultCount={() => recipeEntries().length}
+                    placeholder="Find a recipe or ingredient in this cookbook…"
+                    ariaLabel="Search recipes in this cookbook"
+                  />
+
+                    <div class="flex flex-wrap gap-2 mb-6">
                       <select
                         value={sortBy()}
                         onChange={(e) => setSortBy(e.currentTarget.value)}
@@ -763,7 +799,6 @@ export default function CookbookDetailPage() {
                         </For>
                       </select>
                     </div>
-                  </div>
 
                   <Show when={tagsStore.data()}>
                     <div>
@@ -864,11 +899,11 @@ export default function CookbookDetailPage() {
                   <div class="mb-8">
                   <div class="flex justify-between items-center mb-6">
                     <h2 class="text-2xl font-bold text-gray-900 dark:text-stone-100">
-                      Recipes {recipes() ? `(${recipes()!.length})` : ''}
+                      Recipes {recipes.latest !== undefined ? `(${recipeEntries().length})` : ''}
                     </h2>
                   </div>
 
-                  <Show when={recipes.loading}>
+                  <Show when={recipes.loading && recipes.latest === undefined}>
                     <SkeletonCardGrid count={6} />
                   </Show>
 
@@ -878,7 +913,7 @@ export default function CookbookDetailPage() {
                     </div>
                   </Show>
 
-                  <Show when={recipes() && recipes()!.length === 0}>
+                  <Show when={!recipes.loading && recipeEntries().length === 0}>
                     <div class="text-center py-12 bg-white dark:bg-stone-800 rounded-lg shadow-md">
                       <Utensils size={36} class="mx-auto text-emerald-600 mb-4" aria-hidden="true" />
                       <h3 class="text-xl font-medium text-gray-900 dark:text-stone-100 mb-2">No recipes found</h3>
@@ -900,48 +935,54 @@ export default function CookbookDetailPage() {
                     </div>
                   </Show>
 
-                  <Show when={recipes() && recipes()!.length > 0}>
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        <For each={recipes()}>
+                  <Show when={recipeEntries().length > 0}>
+                    <div class={isSearching() ? "space-y-2" : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"}>
+                        <For each={recipeEntries()}>
                          {(recipeEntry) => (
-                           <div 
-                             class="bg-white dark:bg-stone-800 rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
-                             onClick={() => navigate(`/recipe/${recipeEntry.recipe.id}?from=cookbook&cookbookId=${cookbook()!.id}`)}
-                           >
-                             <Show when={recipeEntry.recipe.imageUrl}>
-                               <img
-                                 src={recipeEntry.recipe.imageUrl}
-                                 alt={recipeEntry.recipe.title}
-                                 class="w-full h-48 object-cover"
-                               />
-                             </Show>
-                             
-                             <div class="p-6">
-                               <h3 class="text-xl font-semibold text-gray-900 dark:text-stone-100 mb-2">{recipeEntry.recipe.title}</h3>
-                               
-                               <Show when={recipeEntry.recipe.description}>
-                                 <p class="text-gray-600 dark:text-stone-400 mb-3 line-clamp-2">{recipeEntry.recipe.description}</p>
-                               </Show>
+                            <div
+                              class={`recipe-card cursor-pointer ${isSearching() ? "recipe-search-row" : ""}`}
+                              onClick={() => navigate(`/recipe/${recipeEntry.recipe.id}?from=cookbook&cookbookId=${cookbook()!.id}`)}
+                            >
+                              <div class="recipe-card-image" aria-hidden="true">
+                                <Show when={recipeEntry.recipe.imageUrl} fallback={<div class="recipe-image-placeholder"><Utensils size={36} strokeWidth={1} /></div>}>
+                                  <img
+                                    src={recipeEntry.recipe.imageUrl}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    width="640"
+                                    height="384"
+                                    class="w-full h-48 object-cover"
+                                  />
+                                </Show>
+                              </div>
 
-                               <div class="flex flex-wrap gap-2 mb-3">
-                                 <Show when={recipeEntry.recipe.cookTime}>
-                                   <span class="px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 text-xs rounded-full">
-                                     {formatTime(recipeEntry.recipe.cookTime)}
-                                   </span>
-                                 </Show>
-                                 <Show when={recipeEntry.recipe.servings}>
-                                   <span class="px-2 py-1 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 text-xs rounded-full">
-                                     {recipeEntry.recipe.servings} servings
-                                   </span>
-                                 </Show>
-                                 <Show when={recipeEntry.recipe.difficulty}>
-                                   <span class="px-2 py-1 bg-orange-100 dark:bg-orange-900 text-orange-800 dark:text-orange-200 text-xs rounded-full">
-                                     {recipeEntry.recipe.difficulty}
-                                   </span>
-                                 </Show>
-                               </div>
+                              <div class={isSearching() ? "recipe-search-row-content" : "p-6"}>
+                                <h3 class="text-xl font-semibold text-gray-900 dark:text-stone-100 mb-2">{recipeEntry.recipe.title}</h3>
 
-                               <Show when={recipeEntry.recipe.tags && recipeEntry.recipe.tags.length > 0}>
+                                <Show when={recipeEntry.recipe.description && !isSearching()}>
+                                  <p class="text-gray-600 dark:text-stone-400 mb-3 line-clamp-2">{recipeEntry.recipe.description}</p>
+                                </Show>
+
+                                <div class={`flex flex-wrap gap-2 ${isSearching() ? "" : "mb-3"}`}>
+                                  <Show when={recipeEntry.recipe.cookTime}>
+                                    <span class="recipe-meta">
+                                      {formatTime(recipeEntry.recipe.cookTime)}
+                                    </span>
+                                  </Show>
+                                  <Show when={recipeEntry.recipe.servings}>
+                                    <span class="recipe-meta">
+                                      {recipeEntry.recipe.servings} servings
+                                    </span>
+                                  </Show>
+                                  <Show when={recipeEntry.recipe.difficulty}>
+                                    <span class="recipe-meta">
+                                      {recipeEntry.recipe.difficulty}
+                                    </span>
+                                  </Show>
+                                </div>
+
+                                <Show when={!isSearching() && recipeEntry.recipe.tags && recipeEntry.recipe.tags.length > 0}>
                                  <div class="flex flex-wrap gap-1 mb-4">
                                    <For each={recipeEntry.recipe.tags}>
                                      {(tag) => (
@@ -956,21 +997,24 @@ export default function CookbookDetailPage() {
                                  </div>
                                </Show>
 
-                               <div class="text-xs text-gray-500 dark:text-stone-400 mb-3">
+                                <Show when={!isSearching()}>
+                                <div class="text-xs text-gray-500 dark:text-stone-400 mb-3">
                                  <div>Added by {recipeEntry.addedByUser.name || recipeEntry.addedByUser.email}</div>
                                  <div>{new Date(recipeEntry.addedAt).toLocaleDateString()}</div>
                                  <Show when={recipeEntry.isOriginalOwner}>
                                    <div class="text-green-600 dark:text-green-400 font-medium">Your Recipe</div>
                                  </Show>
-                               </div>
+                                </div>
+                                </Show>
 
-                               <Show when={recipeEntry.notes}>
+                                <Show when={!isSearching() && recipeEntry.notes}>
                                  <div class="bg-gray-50 dark:bg-stone-700 p-2 rounded text-sm text-gray-600 dark:text-stone-300 mb-3">
                                    <strong>Notes:</strong> {recipeEntry.notes}
                                  </div>
                                </Show>
 
-                               <div class="flex justify-between items-center">
+                                <Show when={!isSearching()}>
+                                <div class="flex justify-between items-center">
                                  <div class="flex space-x-2">
                                    <button
                                      onClick={(e) => {
@@ -1016,10 +1060,11 @@ export default function CookbookDetailPage() {
                                    >
                                      {removingRecipe() === recipeEntry.id ? '...' : 'Remove'}
                                    </button>
-                                 </Show>
-                               </div>
-                             </div>
-                           </div>
+                                  </Show>
+                                </div>
+                                </Show>
+                              </div>
+                            </div>
                          )}
                        </For>
                      </div>
@@ -1107,8 +1152,8 @@ export default function CookbookDetailPage() {
                                       {resendingInvitation() === invitation.id ? 'Sending...' : 'Resend'}
                                     </button>
                                   </div>
-                                </div>
-                              )}
+                                 </div>
+                               )}
                             </For>
                           </div>
                         </div>

@@ -6,15 +6,13 @@ import { api } from "~/lib/api-client";
 import { useTags, useCookbooks, type Recipe } from "~/lib/stores";
 import { SkeletonCardGrid, SkeletonFilters } from "./Skeletons";
 
-// Search and Tags Filter Section
-export function SearchAndFilters(props: {
+export function CollectionSearch(props: {
   searchQuery: () => string;
   setSearchQuery: (value: string) => void;
-  selectedTags: () => string[];
-  toggleTag: (tagId: string) => void;
   resultCount: () => number;
+  placeholder?: string;
+  ariaLabel?: string;
 }) {
-  const tagsStore = useTags();
   let searchContainer: HTMLDivElement | undefined;
   const isSearching = () => props.searchQuery().trim().length > 0;
 
@@ -25,42 +23,61 @@ export function SearchAndFilters(props: {
   };
 
   return (
-    <>
-      {/* Search Bar */}
-      <div
-        ref={searchContainer}
-        class={`mobile-search-shell mb-5 ${isSearching() ? "mobile-search-active" : ""}`}
-      >
-        <div class="collection-search">
-          <Search size={20} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="Search recipes"
-            placeholder="Find a recipe, ingredient, or tag…"
-            value={props.searchQuery()}
-            onFocus={focusSearchMode}
-            onInput={(e) => {
-              props.setSearchQuery(e.currentTarget.value);
-              if (e.currentTarget.value.length === 1) focusSearchMode();
-            }}
-            class="w-full px-4 py-2 border border-gray-300 dark:border-stone-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-stone-700 text-gray-900 dark:text-stone-100 placeholder:text-gray-500 dark:placeholder:text-stone-400"
-          />
-        </div>
-        <Show when={isSearching()}>
-          <div class="flex items-center justify-between px-1 pt-2 text-sm" aria-live="polite">
-            <span class="font-medium text-emerald-700 dark:text-emerald-300">
-              Filtering now · {props.resultCount()} {props.resultCount() === 1 ? "match" : "matches"}
-            </span>
-            <button
-              type="button"
-              onClick={() => props.setSearchQuery("")}
-              class="text-gray-600 dark:text-stone-300 underline underline-offset-2"
-            >
-              Clear
-            </button>
-          </div>
-        </Show>
+    <div
+      ref={searchContainer}
+      class={`mobile-search-shell mb-5 ${isSearching() ? "mobile-search-active" : ""}`}
+    >
+      <div class="collection-search">
+        <Search size={20} aria-hidden="true" />
+        <input
+          type="search"
+          aria-label={props.ariaLabel ?? "Search recipes"}
+          placeholder={props.placeholder ?? "Find a recipe, ingredient, or tag…"}
+          value={props.searchQuery()}
+          onFocus={focusSearchMode}
+          onInput={(e) => {
+            props.setSearchQuery(e.currentTarget.value);
+            if (e.currentTarget.value.length === 1) focusSearchMode();
+          }}
+          class="w-full px-4 py-2 border border-gray-300 dark:border-stone-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-stone-700 text-gray-900 dark:text-stone-100 placeholder:text-gray-500 dark:placeholder:text-stone-400"
+        />
       </div>
+      <Show when={isSearching()}>
+        <div class="flex items-center justify-between px-1 pt-2 text-sm" aria-live="polite">
+          <span class="font-medium text-emerald-700 dark:text-emerald-300">
+            Filtering now · {props.resultCount()} {props.resultCount() === 1 ? "match" : "matches"}
+          </span>
+          <button
+            type="button"
+            onClick={() => props.setSearchQuery("")}
+            class="text-gray-600 dark:text-stone-300 underline underline-offset-2"
+          >
+            Clear
+          </button>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+// Search and Tags Filter Section
+export function SearchAndFilters(props: {
+  searchQuery: () => string;
+  setSearchQuery: (value: string) => void;
+  selectedTags: () => string[];
+  toggleTag: (tagId: string) => void;
+  resultCount: () => number;
+}) {
+  const tagsStore = useTags();
+  const isSearching = () => props.searchQuery().trim().length > 0;
+
+  return (
+    <>
+      <CollectionSearch
+        searchQuery={props.searchQuery}
+        setSearchQuery={props.setSearchQuery}
+        resultCount={props.resultCount}
+      />
 
       {/* Tags Filter */}
       <Show when={!tagsStore.loading()} fallback={<SkeletonFilters />}>

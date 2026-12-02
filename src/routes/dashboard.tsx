@@ -169,13 +169,13 @@ export default function Dashboard() {
             compact={!!searchQuery().trim()}
           />
 
-          <Show when={!searchQuery().trim()}>
+          <div class={searchQuery().trim() ? "hidden" : ""}>
             {/* Recent Grocery Lists */}
             <RecentGroceryLists />
 
             {/* Recent Cookbooks */}
             <RecentCookbooks />
-          </Show>
+          </div>
         </PageLayout>
       )}
 
