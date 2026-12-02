@@ -1,4 +1,4 @@
-import { createMemo, createResource } from 'solid-js';
+import { createEffect, createMemo, createResource } from 'solid-js';
 import { useAuth } from './auth-context';
 import { api } from './api-client';
 
@@ -90,7 +90,31 @@ function createCachedResource<T>(
   cacheKey: string,
   deps: () => string | undefined
 ) {
-  return createResource(deps, async (userId, { refetching }) => {
+  const writeCache = (scopedKey: string, result: T) => {
+    try {
+      sessionStorage.setItem(scopedKey, JSON.stringify(result));
+      sessionStorage.setItem(`${scopedKey}_expiry`, (Date.now() + CACHE_DURATION).toString());
+    } catch (error) {
+      console.warn('Failed to cache data:', error);
+    }
+  };
+
+  const fetchFresh = async (scopedKey: string) => {
+    const pending = pendingRequests.get(scopedKey);
+    if (pending) return pending as Promise<T>;
+
+    const request = fetchFn();
+    pendingRequests.set(scopedKey, request);
+    try {
+      const result = await request;
+      writeCache(scopedKey, result);
+      return result;
+    } finally {
+      pendingRequests.delete(scopedKey);
+    }
+  };
+
+  const resource = createResource(deps, async (userId, { refetching }) => {
     // Only run on client side to avoid SSR issues
     if (typeof window === 'undefined') {
       return null;
@@ -109,28 +133,32 @@ function createCachedResource<T>(
       console.warn('Failed to read cache:', error);
     }
 
-    // Share concurrent reads without sharing private data across users.
-    const pending = pendingRequests.get(scopedKey);
-    if (pending) return pending as Promise<T>;
-    const request = fetchFn();
-    pendingRequests.set(scopedKey, request);
-    let result: T;
+    return fetchFresh(scopedKey);
+  });
+
+  const [, { mutate }] = resource;
+
+  // Render cached collections immediately, but always check for database-side
+  // changes in the background. This covers imports made outside the browser.
+  createEffect(() => {
+    const userId = deps();
+    if (!userId || typeof window === 'undefined') return;
+
+    const scopedKey = `${cacheKey}:${userId}`;
     try {
-      result = await request;
-    } finally {
-      pendingRequests.delete(scopedKey);
-    }
-    
-    // Cache the result
-    try {
-      sessionStorage.setItem(scopedKey, JSON.stringify(result));
-      sessionStorage.setItem(`${scopedKey}_expiry`, (Date.now() + CACHE_DURATION).toString());
+      const cached = sessionStorage.getItem(scopedKey);
+      const expiry = sessionStorage.getItem(`${scopedKey}_expiry`);
+      if (!cached || !expiry || Date.now() >= parseInt(expiry)) return;
     } catch (error) {
-      console.warn('Failed to cache data:', error);
+      return;
     }
 
-    return result;
+    void fetchFresh(scopedKey)
+      .then(result => mutate(() => result))
+      .catch(error => console.warn(`Failed to refresh ${cacheKey}:`, error));
   });
+
+  return resource;
 }
 
 export const useTags = () => {
