@@ -12,29 +12,61 @@ export function SearchAndFilters(props: {
   setSearchQuery: (value: string) => void;
   selectedTags: () => string[];
   toggleTag: (tagId: string) => void;
+  resultCount: () => number;
 }) {
   const tagsStore = useTags();
+  let searchContainer: HTMLDivElement | undefined;
+  const isSearching = () => props.searchQuery().trim().length > 0;
+
+  const focusSearchMode = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      requestAnimationFrame(() => searchContainer?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  };
 
   return (
     <>
       {/* Search Bar */}
-      <div class="collection-search mb-5">
-        <Search size={20} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label="Search recipes"
-          placeholder="Find a recipe, ingredient, or tag…"
-          value={props.searchQuery()}
-          onInput={(e) => props.setSearchQuery(e.currentTarget.value)}
-          class="w-full px-4 py-2 border border-gray-300 dark:border-stone-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-stone-700 text-gray-900 dark:text-stone-100 placeholder:text-gray-500 dark:placeholder:text-stone-400"
-        />
+      <div
+        ref={searchContainer}
+        class={`mobile-search-shell mb-5 ${isSearching() ? "mobile-search-active" : ""}`}
+      >
+        <div class="collection-search">
+          <Search size={20} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search recipes"
+            placeholder="Find a recipe, ingredient, or tag…"
+            value={props.searchQuery()}
+            onFocus={focusSearchMode}
+            onInput={(e) => {
+              props.setSearchQuery(e.currentTarget.value);
+              if (e.currentTarget.value.length === 1) focusSearchMode();
+            }}
+            class="w-full px-4 py-2 border border-gray-300 dark:border-stone-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-stone-700 text-gray-900 dark:text-stone-100 placeholder:text-gray-500 dark:placeholder:text-stone-400"
+          />
+        </div>
+        <Show when={isSearching()}>
+          <div class="flex items-center justify-between px-1 pt-2 text-sm" aria-live="polite">
+            <span class="font-medium text-emerald-700 dark:text-emerald-300">
+              Filtering now · {props.resultCount()} {props.resultCount() === 1 ? "match" : "matches"}
+            </span>
+            <button
+              type="button"
+              onClick={() => props.setSearchQuery("")}
+              class="text-gray-600 dark:text-stone-300 underline underline-offset-2"
+            >
+              Clear
+            </button>
+          </div>
+        </Show>
       </div>
 
       {/* Tags Filter */}
       <Show when={!tagsStore.loading()} fallback={<SkeletonFilters />}>
         <Show when={!tagsStore.error()}>
         <Show when={tagsStore.data()?.length}>
-        <div class="mb-6">
+        <div class={`mb-6 ${isSearching() ? "hidden md:block" : ""}`}>
           <h3 class="text-sm font-medium text-gray-700 dark:text-stone-300 mb-2">Filter by tags:</h3>
           <div class="flex flex-wrap gap-2">
             <For each={tagsStore.data()}>
@@ -72,6 +104,7 @@ export function RecipesGrid(props: {
   formatTime: (minutes?: number) => string;
   showAddRecipe: () => boolean;
   setShowAddRecipe: (show: boolean) => void;
+  compact?: boolean;
 }) {
   const [visibleCount, setVisibleCount] = createSignal(24);
   createEffect(() => {
@@ -109,11 +142,11 @@ export function RecipesGrid(props: {
       </Show>
 
       <Show when={!props.loading && !props.error && props.filteredRecipes().length > 0}>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class={props.compact ? "space-y-2" : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"}>
           <For each={visibleRecipes()}>
             {(recipe) => (
               <article
-                class="recipe-card"
+                class={`recipe-card ${props.compact ? "recipe-search-row" : ""}`}
               >
                 <div class="recipe-card-image" aria-hidden="true">
                 <Show when={recipe.imageUrl} fallback={<div class="recipe-image-placeholder"><Utensils size={36} strokeWidth={1} /></div>}>
@@ -129,14 +162,14 @@ export function RecipesGrid(props: {
                 </Show>
                 </div>
                 
-                <div class="p-6">
+                <div class={props.compact ? "recipe-search-row-content" : "p-6"}>
                   <h3 class="text-xl font-semibold text-gray-900 dark:text-stone-100 mb-2"><a class="recipe-title-link" href={`/recipe/${recipe.id}?from=dashboard`}>{recipe.title}</a></h3>
                   
-                  <Show when={recipe.description}>
+                  <Show when={recipe.description && !props.compact}>
                     <p class="text-gray-600 dark:text-stone-400 mb-3 line-clamp-2">{recipe.description}</p>
                   </Show>
 
-                  <div class="flex flex-wrap gap-2 mb-3">
+                  <div class={`flex flex-wrap gap-2 ${props.compact ? "" : "mb-3"}`}>
                     <Show when={recipe.cookTime}>
                       <span class="recipe-meta">
                         <Clock size={14} aria-hidden="true" /> {props.formatTime(recipe.cookTime)}
@@ -154,7 +187,7 @@ export function RecipesGrid(props: {
                     </Show>
                   </div>
 
-                  <Show when={recipe.tags.length > 0}>
+                  <Show when={recipe.tags.length > 0 && !props.compact}>
                     <div class="flex flex-wrap gap-1 mb-4">
                       <For each={recipe.tags}>
                         {(tag) => (
@@ -169,7 +202,7 @@ export function RecipesGrid(props: {
                     </div>
                   </Show>
 
-                  <Show when={recipe.sourceUrl}>
+                  <Show when={recipe.sourceUrl && !props.compact}>
                     <div class="flex justify-end">
                       <a
                         href={recipe.sourceUrl}

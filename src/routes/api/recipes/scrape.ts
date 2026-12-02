@@ -1,16 +1,30 @@
 import { APIEvent } from '@solidjs/start/server';
 import { requireAuth } from '~/lib/middleware';
-import { scrapeRecipe } from '~/lib/recipe-scraper';
+import { parseRecipeText, scrapeRecipe } from '~/lib/recipe-scraper';
 
 export async function POST(event: APIEvent) {
   try {
     const user = await requireAuth(event);
     const body = await event.request.json();
-    const { url } = body;
+    const { url, text } = body;
 
-    if (!url) {
-      return new Response(JSON.stringify({ error: 'URL is required' }), {
+    if (!url && !text) {
+      return new Response(JSON.stringify({ error: 'A recipe URL or pasted recipe text is required' }), {
         status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    if (text) {
+      if (typeof text !== 'string' || text.trim().length < 10) {
+        return new Response(JSON.stringify({ error: 'Paste a little more recipe text so it can be organized' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      const parsedRecipe = parseRecipeText(text);
+      return new Response(JSON.stringify({ recipe: parsedRecipe }), {
+        status: 200,
         headers: { 'Content-Type': 'application/json' }
       });
     }

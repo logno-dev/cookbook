@@ -48,7 +48,7 @@ export interface ScrapedRecipe {
   };
 }
 
-function parseTimeToMinutes(timeStr: string): number | undefined {
+export function parseTimeToMinutes(timeStr: string): number | undefined {
   if (!timeStr) return undefined;
   
   const matches = timeStr.match(/PT(?:(\d+)H)?(?:(\d+)M)?/);
@@ -68,7 +68,7 @@ function parseTimeToMinutes(timeStr: string): number | undefined {
   return totalMinutes > 0 ? totalMinutes : undefined;
 }
 
-function parseIngredient(ingredientStr: string): ScrapedIngredient {
+export function parseIngredient(ingredientStr: string): ScrapedIngredient {
   const cleanStr = ingredientStr.trim();
   
   // Common units and their variations
@@ -160,6 +160,118 @@ function parseInstruction(instructionStr: string, index: number): ScrapedInstruc
     instruction: cleanStr,
     time,
     temperature
+  };
+}
+
+const SECTION_HEADINGS = {
+  ingredients: /^(ingredients?|what you(?:'|’)ll need)\s*:?\s*$/i,
+  instructions: /^(instructions?|directions?|method|preparation|steps?)\s*:?\s*$/i,
+  notes: /^(notes?|tips?)\s*:?\s*$/i,
+};
+
+function cleanPastedLine(line: string) {
+  return line
+    .replace(/^[\s•●▪◦*-]+/, '')
+    .replace(/^\s*\d+[.)]\s*/, '')
+    .trim();
+}
+
+/**
+ * Best-effort parser for recipes copied from notes, messages, or web pages.
+ * It intentionally returns editable data rather than rejecting imperfect text.
+ */
+export function parseRecipeText(rawText: string): ScrapedRecipe {
+  const text = rawText.replace(/\r\n?/g, '\n').trim();
+  if (!text) throw new Error('Recipe text is required');
+
+  const lines = text.split('\n').map(line => line.trim());
+  const nonEmpty = lines.filter(Boolean);
+  if (!nonEmpty.length) throw new Error('Recipe text is required');
+
+  const titleIndex = nonEmpty.findIndex(line =>
+    !Object.values(SECTION_HEADINGS).some(pattern => pattern.test(line)) &&
+    !/^(serves?|servings?|yield|prep(?: time)?|cook(?: time)?|total(?: time)?)[\s:]/i.test(line)
+  );
+  const title = cleanPastedLine(nonEmpty[Math.max(titleIndex, 0)]) || 'Untitled Recipe';
+
+  let section: 'intro' | 'ingredients' | 'instructions' | 'notes' = 'intro';
+  const ingredientLines: string[] = [];
+  const instructionLines: string[] = [];
+  const introLines: string[] = [];
+  const noteLines: string[] = [];
+  let servings: number | undefined;
+  let yieldText: string | undefined;
+  let prepTime: number | undefined;
+  let cookTime: number | undefined;
+  let totalTime: number | undefined;
+
+  for (const originalLine of lines) {
+    const line = originalLine.trim();
+    if (!line || line === nonEmpty[Math.max(titleIndex, 0)]) continue;
+    if (SECTION_HEADINGS.ingredients.test(line)) { section = 'ingredients'; continue; }
+    if (SECTION_HEADINGS.instructions.test(line)) { section = 'instructions'; continue; }
+    if (SECTION_HEADINGS.notes.test(line)) { section = 'notes'; continue; }
+
+    const servingsMatch = line.match(/^(?:serves?|servings?)\s*:?\s*(\d+)/i);
+    if (servingsMatch) { servings = Number(servingsMatch[1]); continue; }
+    const yieldMatch = line.match(/^yield\s*:?\s*(.+)$/i);
+    if (yieldMatch) {
+      yieldText = yieldMatch[1].trim();
+      servings ||= Number(yieldText.match(/\d+/)?.[0]) || undefined;
+      continue;
+    }
+    const timeMatch = line.match(/^(prep(?:aration)?|cook|total)(?:\s+time)?\s*:?\s*(.+)$/i);
+    if (timeMatch) {
+      const minutes = parseTimeToMinutes(timeMatch[2]);
+      if (minutes !== undefined) {
+        if (/^prep/i.test(timeMatch[1])) prepTime = minutes;
+        else if (/^cook/i.test(timeMatch[1])) cookTime = minutes;
+        else totalTime = minutes;
+        continue;
+      }
+    }
+
+    const cleaned = cleanPastedLine(line);
+    if (!cleaned) continue;
+    if (section === 'ingredients') ingredientLines.push(cleaned);
+    else if (section === 'instructions') instructionLines.push(cleaned);
+    else if (section === 'notes') noteLines.push(cleaned);
+    else introLines.push(cleaned);
+  }
+
+  // For text without headings, numbered prose is usually directions and
+  // quantity-led lines are usually ingredients.
+  if (!ingredientLines.length && !instructionLines.length) {
+    introLines.length = 0;
+    for (const line of lines.filter(Boolean)) {
+      if (line === nonEmpty[Math.max(titleIndex, 0)]) continue;
+      if (/^(?:(?:serves?|servings?|yield)\s*:|(?:prep(?:aration)?|cook|total)\s+time\s*:)/i.test(line)) continue;
+      const cleaned = cleanPastedLine(line);
+      if (/^\s*\d+[.)]\s+/.test(line) || /^(mix|stir|add|heat|bake|cook|place|combine|whisk|serve|preheat)\b/i.test(cleaned)) {
+        instructionLines.push(cleaned);
+      } else if (/^[\d¼½¾⅓⅔⅛⅜⅝⅞]/.test(cleaned)) {
+        ingredientLines.push(cleaned);
+      } else {
+        introLines.push(cleaned);
+      }
+    }
+  }
+
+  const ingredients = ingredientLines.map(parseIngredient);
+  const instructions = instructionLines.map(parseInstruction);
+  const description = introLines.join(' ').trim() || undefined;
+
+  return {
+    title,
+    description,
+    ingredients,
+    instructions,
+    servings,
+    yield: yieldText,
+    prepTime,
+    cookTime,
+    totalTime: totalTime || (prepTime && cookTime ? prepTime + cookTime : undefined),
+    notes: noteLines.join('\n') || undefined,
   };
 }
 

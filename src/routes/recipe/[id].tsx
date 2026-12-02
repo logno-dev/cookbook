@@ -938,9 +938,9 @@ export default function RecipeDetail() {
           breadcrumbs={<Breadcrumbs items={breadcrumbItems()} />}
         >
          <Show when={formData.title !== undefined || isNewRecipe()}>
-          <div class="bg-white dark:bg-stone-800 rounded-lg shadow-lg overflow-hidden">
-            <div class="p-6 border-b border-gray-200 dark:border-stone-700">
-              <div class="space-y-4">
+           <div class={`recipe-detail-shell bg-white dark:bg-stone-800 rounded-xl shadow-sm overflow-hidden ${isEditing() ? "recipe-edit-form" : ""}`}>
+             <div class="p-4 sm:p-6 border-b border-gray-200 dark:border-stone-700">
+               <div class="space-y-3">
                 {/* Title and Variant Selector */}
                 <Show
                   when={isEditing()}
@@ -961,25 +961,29 @@ export default function RecipeDetail() {
                                )}
                              </For>
                            </select>
-                         </Show>
-                       </div>
-                      <Show when={formData.description}>
-                          <p class="text-gray-600 dark:text-stone-400 text-lg">{formData.description}</p>
-                      </Show>
-                    </div>
+                        </Show>
+                      </div>
+                       <Show when={formData.description}>
+                           <p class="text-gray-600 dark:text-stone-400 text-lg">{formData.description}</p>
+                       </Show>
+                     </div>
                   }
                 >
-                  <div class="space-y-4">
+                  <div class="space-y-2">
+                    <label for="recipe-title" class="sr-only">Recipe title</label>
                     <input
+                      id="recipe-title"
                       type="text"
                       name="title"
                       placeholder="Recipe title"
                        value={formData.title || ""}
                       onInput={(e) => updateFormField("title", e.currentTarget.value)}
-                       class="text-3xl font-bold text-gray-900 dark:text-stone-100 w-full border-none outline-none bg-transparent placeholder-gray-400 dark:placeholder-stone-500"
+                       class="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-stone-100 w-full border-none outline-none bg-transparent placeholder-gray-400 dark:placeholder-stone-500"
                       disabled={editingVariantId() !== null} // Can't edit title in variant mode
                     />
-                    <textarea
+                    <label for="recipe-description" class="sr-only">Recipe description</label>
+                     <textarea
+                       id="recipe-description"
                       name="description"
                       placeholder="Recipe description (optional)"
                        value={formData.description || ""}
@@ -992,7 +996,7 @@ export default function RecipeDetail() {
                 </Show>
 
                 {/* Action Bar - Separate row for controls */}
-                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pt-2 border-t border-gray-100 dark:border-stone-700">
+                 <div class="recipe-editor-actions flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pt-3 border-t border-gray-100 dark:border-stone-700">
                   <Show when={isEditing() && !isNewRecipe()}>
                     <div class="flex items-center gap-2">
                        <label class="text-sm font-medium text-gray-700 dark:text-stone-300">Editing:</label>
@@ -1135,11 +1139,20 @@ export default function RecipeDetail() {
               </Show>
             </div>
 
-            <div class="p-6">
-              <div class="space-y-8">
-                <div>
-                   <div class="space-y-8">
-                     <div>
+             <div class="p-3 sm:p-6">
+               <Show when={isEditing()}>
+                 <nav class="recipe-editor-nav" aria-label="Recipe form sections">
+                   <a href="#ingredients">Ingredients</a>
+                   <a href="#instructions">Instructions</a>
+                   <a href="#details">Details</a>
+                   <a href="#photo">Photo</a>
+                   <a href="#tags">Tags</a>
+                 </nav>
+               </Show>
+               <div class="grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                 <div>
+                    <div class="space-y-4 sm:space-y-6">
+                      <section id="ingredients" class={isEditing() ? "recipe-editor-section" : ""}>
                         <div class="mb-4">
                           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
                              <h2 class="text-xl font-semibold text-gray-900 dark:text-stone-100">Ingredients</h2>
@@ -1352,10 +1365,10 @@ export default function RecipeDetail() {
                             </For>
                           </div>
                         </Show>
-                      </Show>
-                    </div>
+                       </Show>
+                     </section>
 
-                    <div>
+                     <section id="instructions" class={isEditing() ? "recipe-editor-section" : ""}>
                        <h2 class="text-xl font-semibold text-gray-900 dark:text-stone-100 mb-4">Instructions</h2>
                       <Show
                         when={isEditing()}
@@ -1540,11 +1553,11 @@ export default function RecipeDetail() {
                           </div>
                         </Show>
                       </Show>
-                    </div>
+                    </section>
                   </div>
                 </div>
 
-                <div class="space-y-6">
+                 <aside id="photo" class="space-y-4 sm:space-y-6">
                    <Show when={formData.imageUrl && !isEditing()}>
                     <img
                        src={formData.imageUrl}
@@ -1553,16 +1566,18 @@ export default function RecipeDetail() {
                     />
                   </Show>
 
-                  <Show when={isEditing()}>
-                    <RecipeImageInput
+                   <Show when={isEditing()}>
+                     <div class="recipe-editor-section">
+                     <RecipeImageInput
                       value={editingVariantId() ? (variantChanges.imageUrl ?? formData.imageUrl ?? "") : (formData.imageUrl || "")}
                       disabled={saving()}
                       onUploadingChange={setImageUploading}
-                      onChange={(url) => editingVariantId() ? updateVariantFormField("imageUrl", url) : updateFormField("imageUrl", url)}
-                    />
-                  </Show>
+                       onChange={(url) => editingVariantId() ? updateVariantFormField("imageUrl", url) : updateFormField("imageUrl", url)}
+                     />
+                     </div>
+                   </Show>
 
-                   <div class="bg-gray-50 dark:bg-stone-800 rounded-lg p-4 space-y-4">
+                    <div id="details" class="recipe-editor-section bg-gray-50 dark:bg-stone-800 rounded-lg p-4 space-y-4">
                      <h3 class="font-semibold text-gray-900 dark:text-stone-100">Recipe Details</h3>
                     
                     <Show
@@ -1697,7 +1712,7 @@ export default function RecipeDetail() {
                     </Show>
                   </div>
 
-                   <div class="bg-gray-50 dark:bg-stone-800 rounded-lg p-4">
+                   <div id="tags" class="recipe-editor-section bg-gray-50 dark:bg-stone-800 rounded-lg p-4">
                      <h3 class="font-semibold text-gray-900 dark:text-stone-100 mb-3">Tags</h3>
                     
                      <Show when={isEditing()}>
@@ -1859,11 +1874,38 @@ export default function RecipeDetail() {
                       />
                     </div>
                   </Show>
-                </div>
-              </div>
-            </div>
-          </div>
-        </Show>
+                 </aside>
+               </div>
+             </div>
+           </div>
+         </Show>
+
+         <Show when={isEditing()}>
+           <div class="recipe-mobile-savebar">
+             <Show when={!isNewRecipe()}>
+               <button
+                 type="button"
+                 onClick={() => {
+                   setIsEditing(false);
+                   setEditingVariantId(null);
+                   setVariantChanges({});
+                 }}
+                 disabled={saving() || imageUploading()}
+                 class="secondary-button"
+               >
+                 Cancel
+               </button>
+             </Show>
+             <button
+               type="button"
+               onClick={editingVariantId() ? handleSaveVariant : handleSave}
+               disabled={saving() || imageUploading()}
+               class="primary-button flex-1"
+             >
+               {saving() ? "Saving…" : editingVariantId() ? "Save variant" : "Save recipe"}
+             </button>
+           </div>
+         </Show>
 
         {/* Create New Variant Dialog */}
         <Show when={showCreateVariantDialog()}>
