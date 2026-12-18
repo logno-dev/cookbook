@@ -1059,7 +1059,7 @@ export default function RecipeDetail() {
                                   setVariantChanges({});
                                 }
                               }}
-                              class="px-3 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm whitespace-nowrap"
+                              class="secondary-button whitespace-nowrap"
                             >
                               Edit Recipe
                             </button>
@@ -1122,7 +1122,7 @@ export default function RecipeDetail() {
                          <Show when={isOwnRecipe()}>
                            <button
                              onClick={handleDelete}
-                             class="px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 text-sm whitespace-nowrap"
+                             class="danger-button whitespace-nowrap"
                            >
                              Delete
                            </button>

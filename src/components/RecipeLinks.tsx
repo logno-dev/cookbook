@@ -54,7 +54,7 @@ export default function RecipeLinks(props: { recipeId: string; canManage: boolea
         </p>
       </Show>
       <Show when={props.canManage || links()?.outgoing.length}>
-        <div class="rounded-lg border border-emerald-200 dark:border-emerald-900 p-4 space-y-3">
+        <div class="linked-recipes-panel space-y-3">
           <h2 class="text-xl font-semibold text-gray-900 dark:text-stone-100">Continue with</h2>
           <p class="text-sm text-gray-600 dark:text-stone-400">Recipes to make after the final step.</p>
           <ul class="space-y-2">

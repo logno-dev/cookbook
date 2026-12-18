@@ -91,11 +91,7 @@ export function SearchAndFilters(props: {
                 <button
                   onClick={() => props.toggleTag(tag.id)}
                   aria-pressed={props.selectedTags().includes(tag.id)}
-                  class={`px-3 py-1 rounded-full text-sm transition-colors ${
-                    props.selectedTags().includes(tag.id)
-                      ? "bg-emerald-600 text-white"
-                      : "bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-stone-600 dark:text-stone-100 dark:hover:bg-stone-500"
-                  }`}
+                  class="filter-chip"
                 >
                   {tag.name}
                 </button>

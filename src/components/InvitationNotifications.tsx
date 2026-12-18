@@ -88,7 +88,8 @@ export default function InvitationNotifications() {
     <div class="relative">
       <button
         onClick={() => setShowInvitations(!showInvitations())}
-        class="relative p-2 text-emerald-100 hover:text-white transition-colors"
+        class="relative icon-button"
+        aria-label="Cookbook invitations"
         title="Cookbook Invitations"
       >
         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">

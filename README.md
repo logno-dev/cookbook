@@ -95,6 +95,24 @@ The app will be available at `http://localhost:3000`
 - `pnpm db:push` - Push schema changes to database
 - `pnpm db:studio` - Open Drizzle Studio for database management
 
+### Switching an existing database from `db:push` to migrations
+
+If `db:migrate` fails with “table already exists” and `__drizzle_migrations`
+is empty, the schema may have been initialized using `db:push`. Do not drop
+tables or replay old migrations.
+
+For the existing schema through migration `0009`, back up the database and run:
+
+```sh
+pnpm db:baseline         # Read-only compatibility check
+pnpm db:baseline --apply # Record 0000–0009 without running their SQL
+pnpm db:migrate          # Apply 0010 and subsequent migrations normally
+```
+
+The baseline checks table/column compatibility, requires empty migration history,
+and refuses databases where `recipe_links` already exists. It assumes historical
+schema changes were applied previously; it does not repair schema differences.
+
 ## Project Structure
 
 ```

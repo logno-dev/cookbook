@@ -260,9 +260,9 @@ export default function Dashboard() {
                 
                 <button
                   onClick={() => navigate("/recipe/new")}
-                  class="flex-1 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500"
+                   class="secondary-button flex-1"
                 >
-                  Create Manual
+                   Write a recipe
                 </button>
                 
                 <button
