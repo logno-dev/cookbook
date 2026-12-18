@@ -1,6 +1,8 @@
 import { APIEvent } from '@solidjs/start/server';
 import { requireAuth } from '~/lib/middleware';
 import { getRecipeById, updateRecipe, deleteRecipe } from '~/lib/recipe-service';
+import { db } from '~/db';
+import { getRecipeLinks, RecipeLinkError } from '~/lib/recipe-links';
 
 export async function GET(event: APIEvent) {
   try {
@@ -23,7 +25,8 @@ export async function GET(event: APIEvent) {
       });
     }
 
-    return new Response(JSON.stringify({ recipe }), {
+    const { outgoing } = await getRecipeLinks(db, user.id, recipeId);
+    return new Response(JSON.stringify({ recipe: { ...recipe, linkedRecipes: outgoing } }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     });
@@ -74,6 +77,9 @@ export async function PUT(event: APIEvent) {
 
   } catch (error) {
     console.error('Update recipe error:', error);
+    if (error instanceof RecipeLinkError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
     
     if (error instanceof Error && error.message.includes('Authentication')) {
       return new Response(JSON.stringify({ error: 'Authentication required' }), {

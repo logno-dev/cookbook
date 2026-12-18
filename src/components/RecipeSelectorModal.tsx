@@ -1,5 +1,5 @@
 import { createSignal, For, Show, createEffect, createMemo, onCleanup } from 'solid-js';
-import { Utensils } from 'lucide-solid';
+import { Utensils, X, ArrowLeft } from 'lucide-solid';
 
 interface RecipeIngredient {
   quantity?: string;
@@ -262,7 +262,7 @@ export default function RecipeSelectorModal(props: RecipeSelectorModalProps) {
               aria-label="Close recipe selector"
               class="text-gray-400 dark:text-stone-400 hover:text-gray-600 dark:hover:text-stone-100 text-2xl leading-none"
             >
-              ×
+              <X size={20} aria-hidden="true" />
             </button>
           </div>
 
@@ -280,7 +280,7 @@ export default function RecipeSelectorModal(props: RecipeSelectorModalProps) {
                         onClick={handleBackToSearch}
                          class="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-medium"
                       >
-                        ← Back to Search
+                        <ArrowLeft size={16} aria-hidden="true" />Back to Search
                       </button>
                     </div>
 

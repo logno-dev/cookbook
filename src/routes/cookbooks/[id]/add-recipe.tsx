@@ -3,6 +3,7 @@ import { createSignal, createResource, Show, For, createEffect } from "solid-js"
 import { useAuth } from "~/lib/auth-context";
 import { Navigate, useParams, useNavigate } from "@solidjs/router";
 import { useToast } from "~/lib/notifications";
+import { ArrowLeft, ArrowRight } from "lucide-solid";
 
 interface Recipe {
   id: string;
@@ -125,7 +126,7 @@ export default function AddRecipePage() {
             <div class="text-center py-8">
               <div class="text-red-600 dark:text-red-400">Failed to load data</div>
               <a href={`/cookbooks/${params.id}`} class="text-emerald-600 dark:text-emerald-400 hover:underline mt-4 inline-block">
-                ← Back to Cookbook
+                <ArrowLeft size={16} class="inline-block align-middle mr-1" aria-hidden="true" />Back to Cookbook
               </a>
             </div>
           </Show>
@@ -134,7 +135,7 @@ export default function AddRecipePage() {
             <div class="text-center py-8">
               <div class="text-red-600 dark:text-red-400">You don't have permission to add recipes to this cookbook</div>
               <a href={`/cookbooks/${params.id}`} class="text-emerald-600 dark:text-emerald-400 hover:underline mt-4 inline-block">
-                ← Back to Cookbook
+                <ArrowLeft size={16} class="inline-block align-middle mr-1" aria-hidden="true" />Back to Cookbook
               </a>
             </div>
           </Show>
@@ -151,7 +152,7 @@ export default function AddRecipePage() {
                   href={`/cookbooks/${params.id}`}
                   class="bg-gray-300 dark:bg-stone-600 text-gray-700 dark:text-stone-300 px-4 py-2 rounded-md hover:bg-gray-400 dark:hover:bg-stone-500 transition-colors"
                 >
-                  ← Back to Cookbook
+                  <ArrowLeft size={16} class="inline-block align-middle mr-1" aria-hidden="true" />Back to Cookbook
                 </a>
               </div>
 
@@ -187,7 +188,7 @@ export default function AddRecipePage() {
                         href="/dashboard"
                         class="text-emerald-600 dark:text-emerald-400 hover:underline"
                       >
-                        Create your first recipe →
+                        Create your first recipe <ArrowRight size={16} class="inline-block align-middle ml-1" aria-hidden="true" />
                       </a>
                     </Show>
                   </div>

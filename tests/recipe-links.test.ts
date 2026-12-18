@@ -8,7 +8,7 @@ import { drizzle } from 'drizzle-orm/libsql';
 import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { eq } from 'drizzle-orm';
 import * as schema from '../src/db/schema.ts';
-import { changeRecipeLink, getRecipeLinks } from '../src/lib/recipe-links.ts';
+import { changeRecipeLink, getRecipeLinks, replaceRecipeLinks } from '../src/lib/recipe-links.ts';
 
 async function fixture(t: { after: (fn: () => void) => void }) {
   const directory = mkdtempSync(join(tmpdir(), 'recipe-links-test-'));
@@ -67,5 +67,30 @@ test('deleting either recipe cascades link cleanup', async t => {
     await db.insert(schema.recipes).values({
       id: deletedId, userId: 'alice', title: deletedId, ingredients: [], instructions: [],
     });
+  }
+});
+
+test('editor saves replace links and clear backlinks when links are removed', async t => {
+  const db = await fixture(t);
+  await db.transaction(tx => replaceRecipeLinks(tx, 'alice', 'dough', ['pizza', 'pizza']));
+  assert.deepEqual((await getRecipeLinks(db, 'alice', 'pizza')).incoming, [{ id: 'dough', title: 'Dough' }]);
+  await db.transaction(tx => replaceRecipeLinks(tx, 'alice', 'dough', []));
+  assert.deepEqual(await getRecipeLinks(db, 'alice', 'dough'), { outgoing: [], incoming: [] });
+  assert.deepEqual((await getRecipeLinks(db, 'alice', 'pizza')).incoming, []);
+});
+
+test('invalid editor links roll back the entire recipe save and retain existing links', async t => {
+  const db = await fixture(t);
+  await changeRecipeLink(db, 'alice', 'dough', 'pizza');
+  for (const [targets, status] of [
+    [null, 400], [[''], 400], [['dough'], 400], [['private'], 404], [['missing'], 404],
+  ] as const) {
+    await assert.rejects(db.transaction(async tx => {
+      await tx.update(schema.recipes).set({ title: 'Unsaved title' }).where(eq(schema.recipes.id, 'dough'));
+      await replaceRecipeLinks(tx, 'alice', 'dough', targets);
+    }), { status });
+    const [recipe] = await db.select().from(schema.recipes).where(eq(schema.recipes.id, 'dough'));
+    assert.equal(recipe.title, 'Dough');
+    assert.deepEqual((await getRecipeLinks(db, 'alice', 'dough')).outgoing, [{ id: 'pizza', title: 'Pizza' }]);
   }
 });

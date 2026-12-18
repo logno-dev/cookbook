@@ -11,7 +11,8 @@ import { SkeletonRecipeDetail } from "~/components/Skeletons";
 import { useRecipes, useTags } from "~/lib/stores";
 import RecipeImageInput from "~/components/RecipeImageInput";
 import RecipeLinks from "~/components/RecipeLinks";
-import { ShoppingBasket } from "lucide-solid";
+import RecipeLinkEditor from "~/components/RecipeLinkEditor";
+import { ShoppingBasket, X, ExternalLink } from "lucide-solid";
 import { api } from "~/lib/api-client";
 
 interface RecipeIngredient {
@@ -50,6 +51,7 @@ interface Recipe {
   sourceAuthor?: string;
   equipment?: string[];
   notes?: string;
+  linkedRecipes?: Array<{ id: string; title: string }>;
   nutrition?: {
     calories?: number;
     protein?: string;
@@ -433,6 +435,7 @@ export default function RecipeDetail() {
         equipment: [],
         notes: "",
         tags: [],
+        linkedRecipes: [],
       });
       setIsEditing(true);
     }
@@ -462,6 +465,7 @@ export default function RecipeDetail() {
       ...formData,
       ingredients,
       instructions,
+      linkedRecipeIds: (formData.linkedRecipes || []).map(r => r.id),
       tagIds: formData.tags?.map(t => t.id) || [],
     };
   };
@@ -475,6 +479,7 @@ export default function RecipeDetail() {
       const data = collectFormData();
       console.log("Saving recipe:", data.title);
       delete data.tags;
+      delete data.linkedRecipes;
       delete data.id;
       delete data.createdAt;
       delete data.updatedAt;
@@ -1144,7 +1149,8 @@ export default function RecipeDetail() {
                <Show when={isEditing()}>
                  <nav class="recipe-editor-nav" aria-label="Recipe form sections">
                    <a href="#ingredients">Ingredients</a>
-                   <a href="#instructions">Instructions</a>
+                    <a href="#instructions">Instructions</a>
+                    <Show when={!editingVariantId()}><a href="#linked-recipes">Linked recipes</a></Show>
                    <a href="#details">Details</a>
                    <a href="#photo">Photo</a>
                    <a href="#tags">Tags</a>
@@ -1277,9 +1283,10 @@ export default function RecipeDetail() {
                                          type="button"
                                          onClick={() => removeIngredient(index())}
                                           class="col-span-1 px-2 py-2 text-gray-400 dark:text-stone-500 hover:bg-gray-50 dark:hover:bg-stone-600 rounded-lg text-sm"
-                                         title="Remove ingredient"
+                                          title="Remove ingredient"
+                                          aria-label={`Remove ingredient ${index() + 1}`}
                                        >
-                                         ×
+                                          <X size={16} class="mx-auto" aria-hidden="true" />
                                        </button>
                                      </div>
                                        <input
@@ -1468,10 +1475,11 @@ export default function RecipeDetail() {
                                       />
                                       <button
                                         type="button"
-                                        onClick={() => removeInstruction(index())}
+                                         onClick={() => removeInstruction(index())}
+                                         aria-label={`Remove instruction ${index() + 1}`}
                                          class="ml-auto px-2 py-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded text-sm"
                                       >
-                                        ✕
+                                        <X size={16} aria-hidden="true" />
                                       </button>
                                     </div>
                                     <textarea
@@ -1556,7 +1564,13 @@ export default function RecipeDetail() {
                       </Show>
                      </section>
                      <Show when={!isNewRecipe() && !isEditing()}>
-                       <RecipeLinks recipeId={params.id} canManage={!!isOwnRecipe()} />
+                       <RecipeLinks recipeId={params.id} />
+                     </Show>
+                     <Show when={isEditing() && !editingVariantId()}>
+                       <RecipeLinkEditor recipeId={isNewRecipe() ? undefined : params.id}
+                         value={formData.linkedRecipes || []}
+                         onChange={value => updateFormField("linkedRecipes", value)}
+                         disabled={saving()} />
                      </Show>
                   </div>
                 </div>
@@ -1859,7 +1873,7 @@ export default function RecipeDetail() {
                         rel="noopener noreferrer"
                          class="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 text-sm break-all"
                       >
-                        View Original Recipe ↗
+                        View Original Recipe <ExternalLink size={14} class="inline-block align-middle ml-1" aria-hidden="true" />
                       </a>
                     </div>
                   </Show>

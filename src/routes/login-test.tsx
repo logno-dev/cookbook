@@ -1,5 +1,6 @@
 import { Title } from "@solidjs/meta";
 import { createSignal } from "solid-js";
+import { ArrowLeft } from "lucide-solid";
 
 export default function LoginTest() {
   const [email, setEmail] = createSignal("admin@example.com");
@@ -90,7 +91,7 @@ export default function LoginTest() {
           
           <div class="mt-6 text-center">
             <a href="/login" class="text-emerald-600 hover:text-emerald-700 font-medium">
-              ← Back to Regular Login
+              <ArrowLeft size={16} class="inline-block align-middle mr-1" aria-hidden="true" />Back to Regular Login
             </a>
           </div>
         </div>

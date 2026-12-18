@@ -1,6 +1,7 @@
 import { APIEvent } from '@solidjs/start/server';
 import { requireAuth } from '~/lib/middleware';
 import { createRecipe, getUserRecipes } from '~/lib/recipe-service';
+import { RecipeLinkError } from '~/lib/recipe-links';
 
 export async function GET(event: APIEvent) {
   try {
@@ -77,6 +78,9 @@ export async function POST(event: APIEvent) {
 
   } catch (error) {
     console.error('Create recipe error:', error);
+    if (error instanceof RecipeLinkError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
     
     if (error instanceof Error && error.message.includes('Authentication')) {
       return new Response(JSON.stringify({ error: 'Authentication required' }), {

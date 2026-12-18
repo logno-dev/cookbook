@@ -184,6 +184,10 @@ button:disabled { box-shadow: none; }
 .linked-recipes-panel { border: 1px solid var(--line); border-radius: .75rem; padding: 1.1rem; background: var(--surface); }
 .linked-recipes-panel h2 { font-size: 1rem; }
 .linked-recipes-panel a { color: var(--ink); }
+.toast-stack { top: 5rem; right: 1rem; width: min(24rem, calc(100vw - 2rem)); }
+.toast-message { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--surface); color: var(--ink); box-shadow: 0 8px 30px rgb(0 0 0 / .12); }
+.toast-close { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem; margin: -.15rem -.25rem 0 0; border-radius: .4rem; color: var(--muted); }
+.toast-close:hover { background: var(--surface-hover); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

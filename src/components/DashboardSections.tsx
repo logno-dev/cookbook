@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createResource, createSignal, createEffect } from "solid-js";
-import { BookOpen, Clock, Users, ShoppingBasket, Search, Utensils } from "lucide-solid";
+import { BookOpen, Clock, Users, ShoppingBasket, Search, Utensils, ArrowRight, ExternalLink } from "lucide-solid";
 import { useNavigate } from "@solidjs/router";
 import { useAuth } from "~/lib/auth-context";
 import { api } from "~/lib/api-client";
@@ -223,7 +223,7 @@ export function RecipesGrid(props: {
                         rel="noopener noreferrer"
                         class="recipe-source-link text-gray-500 hover:text-gray-700 dark:text-stone-400 dark:hover:text-stone-300 text-sm"
                       >
-                        Source ↗
+                        Source <ExternalLink size={13} class="inline-block align-middle ml-1" aria-hidden="true" />
                       </a>
                     </div>
                   </Show>
@@ -264,7 +264,7 @@ export function RecentCookbooks() {
           href="/cookbooks"
           class="text-emerald-600 hover:text-emerald-700 text-sm font-medium"
         >
-          View all →
+          View all <ArrowRight size={14} class="inline-block align-middle ml-1" aria-hidden="true" />
         </a>
       </div>
       
@@ -345,7 +345,7 @@ export function RecentGroceryLists() {
           href="/grocery-lists"
           class="text-emerald-600 hover:text-emerald-700 text-sm font-medium"
         >
-          View all →
+          View all <ArrowRight size={14} class="inline-block align-middle ml-1" aria-hidden="true" />
         </a>
       </div>
       

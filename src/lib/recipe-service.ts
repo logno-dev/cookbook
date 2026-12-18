@@ -3,6 +3,7 @@ import { recipes, tags, recipeTags, recipeVariants } from '~/db/schema';
 import { eq, and, like, or, desc, asc } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { migrateIngredientsFromString, migrateInstructionsFromString, isLegacyRecipeData } from './migration-helpers';
+import { replaceRecipeLinks } from './recipe-links';
 
 export interface RecipeIngredient {
   quantity?: string;
@@ -52,6 +53,7 @@ export interface CreateRecipeData {
     servingsPerContainer?: number;
   };
   tagIds?: string[];
+  linkedRecipeIds?: string[];
 }
 
 export interface UpdateRecipeData extends Partial<CreateRecipeData> {}
@@ -156,13 +158,18 @@ export interface SearchFilters {
 
 export async function createRecipe(userId: string, data: CreateRecipeData): Promise<string> {
   const recipeId = uuidv4();
+  const { linkedRecipeIds, tagIds, ...recipeData } = data;
   
   await db.transaction(async (tx) => {
     await tx.insert(recipes).values({
       id: recipeId,
       userId,
-      ...data,
+      ...recipeData,
     });
+
+    if (linkedRecipeIds !== undefined) {
+      await replaceRecipeLinks(tx, userId, recipeId, linkedRecipeIds);
+    }
 
     if (data.tagIds && data.tagIds.length > 0) {
       const recipeTagData = data.tagIds.map(tagId => ({
@@ -311,6 +318,7 @@ export async function updateRecipe(recipeId: string, userId: string, data: Updat
   const result = await db.transaction(async (tx) => {
     const updateData = { ...data };
     delete (updateData as any).tagIds;
+    delete updateData.linkedRecipeIds;
     updateData.updatedAt = new Date();
 
     const [updatedRecipe] = await tx.update(recipes)
@@ -320,6 +328,10 @@ export async function updateRecipe(recipeId: string, userId: string, data: Updat
 
     if (!updatedRecipe) {
       return false;
+    }
+
+    if (data.linkedRecipeIds !== undefined) {
+      await replaceRecipeLinks(tx, userId, recipeId, data.linkedRecipeIds);
     }
 
     if (data.tagIds !== undefined) {

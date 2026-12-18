@@ -6,6 +6,7 @@ import RecipeSelectorModal from '../../components/RecipeSelectorModal';
 import PageLayout from '../../components/PageLayout';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import { useToast } from '../../components/Toast';
+import { Check } from 'lucide-solid';
 
 // Client-side function to format quantities as fractions
 function formatQuantity(quantity?: string): string {
@@ -1022,8 +1023,9 @@ export default function GroceryListPage() {
                 </div>
                 <div class="flex justify-between items-center mt-6">
                    <div class="text-sm text-gray-600 dark:text-stone-400">
-                    {allMatchesResolved() 
-                      ? "✓ All partial matches addressed" 
+                     <Show when={allMatchesResolved()}><Check size={16} class="inline-block align-middle mr-1" aria-hidden="true" /></Show>
+                     {allMatchesResolved()
+                      ? "All partial matches addressed"
                       : `${Array.from(matchDecisions().values()).filter(action => action !== undefined).length} of ${pendingMatches().length} partial matches addressed`
                     }
                   </div>
@@ -1126,8 +1128,9 @@ export default function GroceryListPage() {
                 </div>
                 <div class="flex justify-between items-center mt-6">
                   <div class="text-sm text-gray-600 dark:text-stone-400">
-                    {allDuplicatesResolved() 
-                      ? "✓ All duplicate groups addressed" 
+                    <Show when={allDuplicatesResolved()}><Check size={16} class="inline-block align-middle mr-1" aria-hidden="true" /></Show>
+                    {allDuplicatesResolved()
+                      ? "All duplicate groups addressed"
                       : `${Array.from(duplicateDecisions().values()).filter(action => action !== undefined).length} of ${duplicateMatches().length} groups addressed`
                     }
                   </div>

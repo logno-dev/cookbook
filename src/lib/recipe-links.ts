@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { db as database } from '../db/index';
 import { recipes, recipeLinks } from '../db/schema.ts';
 
@@ -51,4 +51,27 @@ export async function changeRecipeLink(
         .onConflictDoNothing();
     }
   });
+}
+
+// Called inside the recipe save transaction so links follow Save/Cancel and
+// invalid targets cannot leave a partially saved recipe.
+export async function replaceRecipeLinks(
+  db: Pick<typeof database, 'select' | 'insert' | 'delete'>,
+  userId: string, sourceId: string, targetIds: unknown,
+) {
+  if (!Array.isArray(targetIds) || targetIds.some(id => typeof id !== 'string' || !id.trim())) {
+    throw new RecipeLinkError('Linked recipes must be a list of recipe IDs.', 400);
+  }
+  const ids = [...new Set(targetIds as string[])];
+  if (ids.includes(sourceId)) throw new RecipeLinkError('A recipe cannot link to itself.', 400);
+  await requireRecipe(db, sourceId, userId);
+  if (ids.length) {
+    const targets = await db.select({ id: recipes.id }).from(recipes)
+      .where(and(inArray(recipes.id, ids), eq(recipes.userId, userId)));
+    if (targets.length !== ids.length) throw new RecipeLinkError('A linked recipe is no longer available.', 404);
+  }
+  await db.delete(recipeLinks).where(eq(recipeLinks.sourceRecipeId, sourceId));
+  if (ids.length) {
+    await db.insert(recipeLinks).values(ids.map(targetRecipeId => ({ sourceRecipeId: sourceId, targetRecipeId })));
+  }
 }
