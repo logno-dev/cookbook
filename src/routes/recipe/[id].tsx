@@ -12,7 +12,7 @@ import { useRecipes, useTags } from "~/lib/stores";
 import RecipeImageInput from "~/components/RecipeImageInput";
 import RecipeLinks from "~/components/RecipeLinks";
 import RecipeLinkEditor from "~/components/RecipeLinkEditor";
-import { ShoppingBasket, X, ExternalLink } from "lucide-solid";
+import { ShoppingBasket, X, ExternalLink, Clock } from "lucide-solid";
 import { api } from "~/lib/api-client";
 
 interface RecipeIngredient {
@@ -1402,7 +1402,7 @@ export default function RecipeDetail() {
                                              <div class="flex-1">
                                                <p>{currentInstruction.instruction}</p>
                                                 <div class="flex gap-4 mt-1 text-sm text-gray-500 dark:text-stone-400">
-                                                 {currentInstruction.time && <span>⏱️ {currentInstruction.time} min</span>}
+                                                 {currentInstruction.time && <span class="inline-flex items-center gap-1"><Clock size={14} aria-hidden="true" />{currentInstruction.time} min</span>}
                                                  {currentInstruction.temperature && <span>Temperature: {currentInstruction.temperature}</span>}
                                                </div>
                                              </div>
@@ -1417,7 +1417,7 @@ export default function RecipeDetail() {
                                            <div class="flex-1">
                                              <p>{originalInstruction?.instruction}</p>
                                              <div class="flex gap-4 mt-1 text-xs">
-                                               {originalInstruction?.time && <span>⏱️ {originalInstruction.time} min</span>}
+                                               {originalInstruction?.time && <span class="inline-flex items-center gap-1"><Clock size={14} aria-hidden="true" />{originalInstruction.time} min</span>}
                                                {originalInstruction?.temperature && <span>Temperature: {originalInstruction.temperature}</span>}
                                              </div>
                                            </div>
@@ -1429,7 +1429,7 @@ export default function RecipeDetail() {
                                            <div class="flex-1">
                                               <p class="text-emerald-700 dark:text-emerald-400">{variantInstruction?.instruction}</p>
                                               <div class="flex gap-4 mt-1 text-sm text-gray-500 dark:text-stone-400">
-                                               {variantInstruction?.time && <span>⏱️ {variantInstruction.time} min</span>}
+                                               {variantInstruction?.time && <span class="inline-flex items-center gap-1"><Clock size={14} aria-hidden="true" />{variantInstruction.time} min</span>}
                                                {variantInstruction?.temperature && <span>Temperature: {variantInstruction.temperature}</span>}
                                              </div>
                                            </div>
@@ -1517,7 +1517,7 @@ export default function RecipeDetail() {
                                        <strong>Original Step {originalInstruction.step}:</strong>{" "}
                                       {originalInstruction.instruction}
                                       <div class="flex gap-4 mt-1 text-xs">
-                                        {originalInstruction.time && <span>⏱️ {originalInstruction.time} min</span>}
+                                        {originalInstruction.time && <span class="inline-flex items-center gap-1"><Clock size={14} aria-hidden="true" />{originalInstruction.time} min</span>}
                                         {originalInstruction.temperature && <span>Temperature: {originalInstruction.temperature}</span>}
                                       </div>
                                     </div>
