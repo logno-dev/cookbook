@@ -10,6 +10,7 @@ import Breadcrumbs from "~/components/Breadcrumbs";
 import { SkeletonRecipeDetail } from "~/components/Skeletons";
 import { useRecipes, useTags } from "~/lib/stores";
 import RecipeImageInput from "~/components/RecipeImageInput";
+import RecipeLinks from "~/components/RecipeLinks";
 import { ShoppingBasket } from "lucide-solid";
 import { api } from "~/lib/api-client";
 
@@ -1553,7 +1554,10 @@ export default function RecipeDetail() {
                           </div>
                         </Show>
                       </Show>
-                    </section>
+                     </section>
+                     <Show when={!isNewRecipe() && !isEditing()}>
+                       <RecipeLinks recipeId={params.id} canManage={!!isOwnRecipe()} />
+                     </Show>
                   </div>
                 </div>
 

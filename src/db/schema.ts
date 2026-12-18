@@ -1,4 +1,5 @@
-import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, primaryKey, index, check } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
 import { relations } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -60,6 +61,15 @@ export const recipes = sqliteTable('recipes', {
   createdAt: integer('created_at', { mode: 'timestamp' }),
   updatedAt: integer('updated_at', { mode: 'timestamp' }),
 });
+
+export const recipeLinks = sqliteTable('recipe_links', {
+  sourceRecipeId: text('source_recipe_id').notNull().references(() => recipes.id, { onDelete: 'cascade' }),
+  targetRecipeId: text('target_recipe_id').notNull().references(() => recipes.id, { onDelete: 'cascade' }),
+}, table => [
+  primaryKey({ columns: [table.sourceRecipeId, table.targetRecipeId] }),
+  index('recipe_links_target_idx').on(table.targetRecipeId),
+  check('recipe_links_no_self_link', sql`${table.sourceRecipeId} <> ${table.targetRecipeId}`),
+]);
 
 export const tags = sqliteTable('tags', {
   id: text('id').primaryKey(),
